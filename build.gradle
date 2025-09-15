@@ -7,39 +7,44 @@ import org.gradle.plugins.ide.eclipse.model.AccessRule
 
 buildscript {
     dependencies {
-        classpath "com.diffplug.spotless:spotless-plugin-gradle:3.13.0"
+        classpath "com.diffplug.spotless:spotless-plugin-gradle:7.2.1"
     }
 
     repositories {
-        jcenter()
         mavenCentral()
     }
 }
 
 // Access Git info from build script
+
 plugins {
-    id "org.ajoberstar.grgit" version "3.0.0"
+    id "org.ajoberstar.grgit" version "5.0.0"
+    id 'application'
 }
+
 
 // Apply the java plugin to add support for Java
 apply plugin: 'base'
 apply plugin: 'application'
 apply plugin: 'java'
 apply plugin: 'eclipse'
-apply plugin: 'com.diffplug.gradle.spotless'
+apply plugin: 'com.diffplug.spotless'
 
 // Definitions
 defaultTasks 'clean', 'build'
+ext {
 sourceCompatibility = 10
 targetCompatibility = 10
-
+}
 // Don't fail build if tests fail until tests are cleaned up
 test.ignoreFailures = true
 
 // Used by gradle assemble & run tasks
-mainClassName = 'net.rptools.tokentool.client.TokenTool'
-
+application {
+mainClass = 'net.rptools.tokentool.client.TokenTool'
+}
 // Custom properties
+
 ext {
     def repo = org.ajoberstar.grgit.Grgit.open(currentDir: file('.'))
     def head = repo.head()
@@ -68,8 +73,9 @@ ext {
 // Default parameters for gradle run command
 run {
     args = [ '-v='+tagVersion, '-vendor='+vendor ]
+   ext {
     applicationDefaultJvmArgs = [ "-Dsentry.environment=Development", "-Dfile.encoding=UTF-8" ]
-
+}
     if(System.getProperty("exec.args") != null) {
         args System.getProperty("exec.args").split()
     }
@@ -87,7 +93,7 @@ spotless {
         // spotless has built-in rules for most basic formatting tasks
         trimTrailingWhitespace()
         // or spaces. Takes an integer argument if you don't like 4
-        indentWithSpaces(4)
+        leadingTabsToSpaces(4)
     }
 }
 
@@ -118,7 +124,6 @@ eclipse {
 repositories {
     mavenLocal()
     mavenCentral()
-    jcenter()
 }
 
 
@@ -161,7 +166,7 @@ task configSentryRelease(type: Copy) {
         AppVersion: "${tagVersion}",
         Environment: "${enviroment}",
         SentryDSN: "${sentryDSN}"
-    ]
+        ]
     expand(tokens)
     inputs.properties(tokens)
 }
@@ -170,7 +175,7 @@ task uberJar(type: Jar) {
     group = 'distribution'
     description = 'Create uber jar for native installers'
 
-    baseName project.name + '-' + tagVersion
+    archiveBaseName = project.name + '-' + tagVersion
 
     manifest {
         attributes 'Implementation-Title': project.name,
@@ -183,7 +188,8 @@ task uberJar(type: Jar) {
         'Built-JDK': System.getProperty('java.version'),
         'Source-Compatibility': project.sourceCompatibility,
         'Target-Compatibility': project.targetCompatibility,
-        'Main-Class': project.mainClassName
+        'Main-Class': application.mainClass
+
     }
 
     from {
@@ -268,3 +274,4 @@ task createWrapper(type: Wrapper) {
 
 // Configure current release tag in Sentry.io properties
 processResources.dependsOn configSentryRelease
+spotlessMisc.dependsOn configSentryRelease
